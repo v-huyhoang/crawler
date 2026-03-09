@@ -1,0 +1,23 @@
+# Môi trường và Bí mật
+.env
+.venv/
+env/
+venv/
+ENV/
+
+# Dữ liệu đầu ra (Crawler data)
+output/
+
+# Python compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDEs
+.vscode/
+.idea/
+
+# Hệ điều hành
+Thumbs.db
+.DS_Store
+

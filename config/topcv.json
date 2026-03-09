@@ -1,0 +1,35 @@
+{
+  "site_name": "TopCV",
+  "urls": {
+    "list": "https://www.topcv.vn/tim-viec-lam-cong-nghe-thong-tin-cr257?category_family=r257",
+    "pagination_pattern": "https://www.topcv.vn/tim-viec-lam-cong-nghe-thong-tin-cr257?category_family=r257&page={page}"
+  },
+  "list_extraction": {
+    "strategy": "css",
+    "schema": {
+      "name": "TopCV_Jobs",
+      "baseSelector": "div.job-item-search-result",
+      "fields": [
+        {"name": "title", "selector": "h3.title a", "type": "text"},
+        {"name": "url", "selector": "h3.title a", "type": "attribute", "attribute": "href"},
+        {"name": "company", "selector": "a.company", "type": "text"},
+        {"name": "salary", "selector": "label.title-salary", "type": "text"},
+        {"name": "location", "selector": ".address", "type": "text"},
+        {"name": "experience", "selector": ".exp", "type": "text"}
+      ]
+    }
+  },
+  "detail_extraction": {
+    "strategy": "css",
+    "schema": {
+      "name": "JobDetail",
+      "baseSelector": "body",
+      "fields": [
+        {"name": "description", "selector": ".job-description__item:nth-of-type(1) .job-description__item--content, .job-description > .job-description__item:nth-child(1) .job-description__item--content", "type": "text"},
+        {"name": "requirements", "selector": ".job-description__item.requirement .job-description__item--content, .job-description__item:nth-of-type(2) .job-description__item--content", "type": "text"},
+        {"name": "benefits", "selector": ".job-description__item.benefit .job-description__item--content, .job-description__item:nth-of-type(3) .job-description__item--content", "type": "text"},
+        {"name": "deadline", "selector": ".job-detail__info--deadline, .job-detail__info-deadline", "type": "text"}
+      ]
+    }
+  }
+}
