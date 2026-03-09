@@ -10,7 +10,14 @@ from crawl4ai.extraction_strategy import JsonCssExtractionStrategy, LLMExtractio
 
 class CrawlerEngine:
     def __init__(self):
-        self.browser_config = BrowserConfig(headless=True, verbose=False)
+        # Kích hoạt magic_mode để giả lập trình duyệt người dùng tốt hơn, tránh bị chặn
+        self.browser_config = BrowserConfig(
+            headless=True, 
+            verbose=False,
+            magic_mode=True,
+            # Giảm bớt tài nguyên tiêu thụ
+            extra_args=["--disable-gpu", "--disable-dev-shm-usage"]
+        )
         self.history_dir = Path("history")
         self.history_dir.mkdir(exist_ok=True)
         
@@ -66,7 +73,15 @@ class CrawlerEngine:
                 print(f"Lỗi crawl list: {result.error_message}")
                 return []
             
-            return strategy.extract(url, result.html)
+            extracted_data = strategy.extract(url, result.html)
+            
+            # Xử lý URL tương đối
+            from urllib.parse import urljoin
+            for item in extracted_data:
+                if item.get("url") and not item["url"].startswith("http"):
+                    item["url"] = urljoin(url, item["url"])
+            
+            return extracted_data
 
     async def crawl_details(self, job_list: List[Dict[str, Any]], site_config: Dict[str, Any], limit: int = 5, concurrency: int = 3, exclude_urls: set = None) -> List[Dict[str, Any]]:
         detail_cfg = site_config["detail_extraction"]
@@ -89,31 +104,56 @@ class CrawlerEngine:
         semaphore = asyncio.Semaphore(concurrency)
         successful_urls = []
 
-        async def crawl_job_with_semaphore(crawler, job, strategy):
+        async def crawl_job_with_semaphore(crawler, job, strategy, max_retries=3):
             async with semaphore:
                 job_data = job.copy()
-                try:
-                    result = await crawler.arun(
-                        url=job["url"], 
-                        config=CrawlerRunConfig(cache_mode=CacheMode.BYPASS)
-                    )
-                    
-                    if result.success:
-                        successful_urls.append(job["url"])
-                        if detail_cfg["strategy"] == "llm":
-                            job_data["details"] = "LLM extraction not yet fully integrated in concurrent mode"
-                        else:
-                            if strategy:
-                                extracted = strategy.extract(job["url"], result.html)
-                                job_data["details"] = extracted[0] if extracted else "Không tìm thấy selector chi tiết"
-                            else:
-                                job_data["details"] = "Thiếu extraction strategy"
-                    else:
-                        job_data["details"] = f"Lỗi crawl: {result.error_message}"
-                except Exception as e:
-                    job_data["details"] = f"Lỗi hệ thống: {str(e)}"
+                last_error = ""
                 
-                print(f"  - Done: {job['title'][:30]}...")
+                for attempt in range(max_retries):
+                    try:
+                        # Thêm delay nhỏ giữa các request để tránh bị rate limit
+                        if attempt > 0:
+                            wait_time = (attempt + 1) * 2
+                            print(f"  ⚠️ Thử lại lần {attempt} cho: {job['title'][:20]}... sau {wait_time}s")
+                            await asyncio.sleep(wait_time)
+                            
+                        result = await crawler.arun(
+                            url=job["url"], 
+                            config=CrawlerRunConfig(
+                                cache_mode=CacheMode.BYPASS,
+                                page_timeout=90000, # Tăng lên 90s
+                            )
+                        )
+                        
+                        if result.success:
+                            successful_urls.append(job["url"])
+                            if detail_cfg["strategy"] == "llm":
+                                job_data["details"] = "LLM extraction not yet fully integrated in concurrent mode"
+                            else:
+                                if strategy:
+                                    extracted = strategy.extract(job["url"], result.html)
+                                    job_data["details"] = extracted[0] if extracted else "Không tìm thấy selector chi tiết"
+                                else:
+                                    job_data["details"] = "Thiếu extraction strategy"
+                            
+                            print(f"  ✅ Done: {job['title'][:30]}...")
+                            return job_data
+                        else:
+                            last_error = result.error_message
+                            if "Timeout" in last_error:
+                                # Nếu bị timeout, loop sẽ tự động thử lại
+                                continue
+                            else:
+                                # Nếu lỗi khác thì thoát sớm (hoặc tùy bạn muốn thử lại không)
+                                break
+                                
+                    except Exception as e:
+                        last_error = str(e)
+                        await asyncio.sleep(1)
+                
+                # Nếu chạy hết số lần retry mà vẫn lỗi
+                job_data["details"] = f"Lỗi sau {max_retries} lần thử: {last_error}"
+                print(f"  ❌ Thất bại: {job['title'][:20]}... ({last_error[:50]})")
                 return job_data
 
         async with AsyncWebCrawler(config=self.browser_config) as crawler:

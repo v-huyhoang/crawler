@@ -1,0 +1,35 @@
+{
+  "site_name": "CareerViet",
+  "urls": {
+    "list": "https://careerviet.vn/viec-lam/ho-chi-minh-l8-vi.html",
+    "pagination_pattern": "https://careerviet.vn/viec-lam/ho-chi-minh-l8-trang-{page}-vi.html"
+  },
+  "list_extraction": {
+    "strategy": "css",
+    "schema": {
+      "name": "CareerViet_Jobs",
+      "baseSelector": ".job-item",
+      "fields": [
+        {"name": "title", "selector": ".job_link", "type": "text"},
+        {"name": "url", "selector": ".job_link", "type": "attribute", "attribute": "href"},
+        {"name": "company", "selector": ".company-name", "type": "text"},
+        {"name": "salary", "selector": ".salary p", "type": "text"},
+        {"name": "location", "selector": ".location li, .job-item li:has(em.fa-map-marker)", "type": "text"},
+        {"name": "experience", "selector": ".job-item li:has(em.fa-briefcase)", "type": "text"}
+      ]
+    }
+  },
+  "detail_extraction": {
+    "strategy": "css",
+    "schema": {
+      "name": "JobDetail",
+      "baseSelector": "body",
+      "fields": [
+        {"name": "description", "selector": ".detail-row:has(h2.detail-title:contains('Mô tả')) > div", "type": "text"},
+        {"name": "requirements", "selector": ".detail-row:has(h2.detail-title:contains('Yêu Cầu')) > div", "type": "text"},
+        {"name": "benefits", "selector": ".welfare-list, .detail-row:has(h2.detail-title:contains('Phúc lợi'))", "type": "text"},
+        {"name": "deadline", "selector": ".bg-blue li:has(span:contains('Hết hạn nộp')) p", "type": "text"}
+      ]
+    }
+  }
+}
